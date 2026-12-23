@@ -49,7 +49,7 @@ def safe_relative_path(path: str) -> Path:
 
 
 def is_local_reference(reference: str, current_url: str, origin: str):
-    reference = reference.strip().strip('"\\'')
+    reference = reference.strip().strip('"\'')
     if not reference or reference.startswith(('data:', 'blob:', '#', 'javascript:')):
         return None
     resolved = urljoin(current_url, reference)
@@ -68,14 +68,14 @@ def extract_references(path: Path, content: bytes, source_url: str, origin: str)
     text = content.decode('utf-8', errors='ignore')
     refs = []
     if suffix == '.css':
-        matches = re.findall(r'url\\(\\s*([^)]+?)\\s*\\)', text, flags=re.IGNORECASE)
-        matches += re.findall(r'@import\\s+(?:url\\()?\\s*["\\']([^"\\']+)', text, flags=re.IGNORECASE)
+        matches = re.findall(r'url\(\s*([^)]+?)\s*\)', text, flags=re.IGNORECASE)
+        matches += re.findall(r'@import\s+(?:url\()?\s*["\']([^"\']+)', text, flags=re.IGNORECASE)
         for match in matches:
             local = is_local_reference(match, source_url, origin)
             if local:
                 refs.append(local)
     elif suffix in {'.js', '.mjs'}:
-        pattern = r'["\\']((?:\\.{1,2}/|/|assets/)[^"\\'\\s?#]+\\.(?:js|mjs|css|wasm|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|otf|mp4|webm|json))(?:\\?[^"\\']*)?["\\']'
+        pattern = r'["\']((?:\.{1,2}/|/|assets/)[^"\'\s?#]+\.(?:js|mjs|css|wasm|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|otf|mp4|webm|json))(?:\?[^"\']*)?["\']'
         for match in re.findall(pattern, text, flags=re.IGNORECASE):
             local = is_local_reference(match, source_url, origin)
             if local:
@@ -110,7 +110,8 @@ def main() -> int:
             queue.append(local)
 
     sw_text = (ROOT / 'sw.js').read_text(encoding='utf-8')
-    for ref in re.findall(r'["\\']([^"\\']+\\.(?:js|css|wasm|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|otf|mp4|webm|json))["\\']', sw_text, re.I):
+    sw_pattern = r'["\']([^"\']+\.(?:js|css|wasm|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|otf|mp4|webm|json))["\']'
+    for ref in re.findall(sw_pattern, sw_text, re.I):
         local = is_local_reference(ref, source_root, origin)
         if local:
             queue.append(local)
