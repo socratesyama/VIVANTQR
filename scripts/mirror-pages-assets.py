@@ -135,18 +135,25 @@ def main() -> int:
             queue.extend(extract_references(relative, existing, url, origin))
             continue
 
-        request = Request(url, headers={'User-Agent': 'VIVANTQR-GitHub-Pages-Deploy/1.0'})
+        request = Request(url, headers={
+            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            'Accept': '*/*',
+        })
         try:
             with urlopen(request, timeout=30) as response:
+                content_type = response.headers.get_content_type()
+                final_url = response.geturl()
                 data = response.read(MAX_TOTAL_BYTES + 1)
+                print(f'Fetched response: status={response.status}, type={content_type}, final_url={final_url}')
         except (HTTPError, URLError, TimeoutError) as exc:
             raise SystemExit(f'Failed to fetch required public asset {url}: {exc}') from exc
 
         total_bytes += len(data)
         if total_bytes > MAX_TOTAL_BYTES:
             raise SystemExit('Asset crawl exceeded the 100 MiB total download limit')
-        if data.lstrip().lower().startswith((b'<!doctype html', b'<html')):
-            raise SystemExit(f'Expected an asset but received HTML: {url}')
+        if content_type == 'text/html' or data.lstrip().lower().startswith((b'<!doctype html', b'<html')):
+            preview = data[:240].decode('utf-8', errors='replace').replace('\\n', ' ')
+            raise SystemExit(f'Expected an asset but received HTML: {url} (content-type={content_type}, preview={preview!r})')
         destination.write_bytes(data)
         print(f'Fetched {asset_path} ({len(data):,} bytes)')
         queue.extend(extract_references(relative, data, url, origin))
