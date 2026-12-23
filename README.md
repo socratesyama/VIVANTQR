@@ -4,6 +4,8 @@ VIVANTQR は、ブラウザのカメラを利用する QR コード関連の Web
 
 **公開版:** https://vivantgrid.pages.dev
 
+**GitHub Pages:** https://socratesyama.github.io/VIVANTQR/（初回有効化・workflow成功後）
+
 > **公開版について:** 開発者によると、公開版は現在のリポジトリと同じファイル構成を使ってビルドし、Cloudflare Pages にデプロイしたものです。公開版の存在や実装を疑うものではありません。一方、GitHub の `main` ブランチの追跡対象には `assets/index-bc919941.js` と `assets/index-c6bc1b01.css` が含まれていません。つまり、公開時のビルドで生成・配置されたファイル、またはデプロイ手順の一部が GitHub 上では追跡できない状態です。アプリの動作と、GitHub から同じ成果物を再生成できるかは分けて評価しています。
 
 ## プロジェクトの概要
@@ -20,9 +22,9 @@ VIVANTQR は、ブラウザ上でカメラを扱う QR 関連アプリです。�
 | `manifest.webmanifest` | アプリ名、起動 URL、表示モード、アイコンなどの PWA 設定 |
 | `sw.js` | アプリシェルの事前キャッシュ、オフライン時の応答、Service Worker の更新制御 |
 | `_headers` | Content Security Policy、Permissions Policy、キャッシュ制御などの HTTP レスポンスヘッダー設定 |
-| `icon.svg` | アプリアイコン |
+| `icon.svg` / `icon-180.png` / `icon-192.png` / `icon-512.png` | SVG、Apple touch icon、PWA用の各サイズのアイコン |
 | `robots.txt` | 検索エンジンによる巡回を禁止 |
-| `README.md` | プロジェクト概要、構成、開発・運用上の注意 |
+| `scripts/mirror-pages-assets.py` | Cloudflare Pages の公開ビルドから GitHub Pages 用アセットを取得 |\n| `tests/service-worker.test.mjs` | Service Worker のキャッシュ・更新テスト |\n| `tests/test_mirror_pages_assets.py` | アセットミラーのパス処理テスト |\n| `.github/workflows/pages.yml` | テストと GitHub Pages デプロイ |\n| `README.md` | プロジェクト概要、構成、開発・運用上の注意 |
 
 ## PWA・オフライン設計
 
@@ -34,7 +36,7 @@ VIVANTQR は、ブラウザ上でカメラを扱う QR 関連アプリです。�
 - 同一オリジンへの GET リクエストではキャッシュを優先して返す。
 - キャッシュにないナビゲーション要求では、キャッシュ済みの `./` をフォールバックとして返す。
 - `skip` メッセージを受け取ったときに限り `skipWaiting()` を実行する。
-- 新しいキャッシュを有効化するとき、現在のバージョン以外の Cache Storage を削除する。
+- VIVANTQR専用のキャッシュだけを検索し、更新時もVIVANTQRの旧キャッシュだけを削除する。
 
 これはアプリシェルをオフラインでも利用できるようにするための設計です。ただし、QR 処理そのものがオフラインで完結するかどうかは、アプリ本体のコードや利用ライブラリを確認する必要があります。
 
@@ -76,12 +78,12 @@ VIVANTQR は、ブラウザ上でカメラを扱う QR 関連アプリです。�
 
 | 優先度 | 指摘 | 影響・改善案 |
 | --- | --- | --- |
-| **P0（再現性）** | 公開版のアプリ本体と生成元が GitHub の main にない | 公開版が存在していても、第三者がこのリポジトリから再ビルドできない。ソース・依存関係・デプロイ手順を管理する |
-| **P0（配信整合性）** | HTML と Service Worker が参照するアセットが Git ツリーにない | main の内容だけをデプロイすると起動・Service Worker 登録に失敗する。Pages の成果物と参照先を CI で照合する |
+| **P1（再現性）** | 公開版のアプリ本体の元ソース・依存関係・ビルド設定が GitHub の main にない | GitHub Pages は公開済みの成果物をミラーできるが、元ソースから独立して再ビルドするにはソースとロックファイルの管理が必要 |
+| **対応済み（Pagesデプロイ）** | GitHub の追跡対象にハッシュ付きアセットがない | Pages workflow が公開中のCloudflareビルドから参照アセットを取得し、欠落時はデプロイを失敗させる |
 | **P1** | アプリ本体のデータ処理を監査できない | カメラ映像や読み取りデータの保存・送信、QR データの取り扱い、依存ライブラリの安全性を検証できない。ソースと依存関係を公開・管理する |
-| **P1** | Service Worker の activate 処理が、同一オリジンの他アプリのキャッシュも削除し得る | 同じオリジンで複数アプリを配信する場合に影響する。アプリ固有のキャッシュ接頭辞を使う |
+| **対応済み** | Service Worker のキャッシュが他アプリと共有されていた | `vivantqr-` 接頭辞を付け、VIVANTQR専用キャッシュのみ検索・削除するよう変更。Node.jsテストを追加 |
 | **P2** | CSP が HTML の meta タグと `_headers` の両方に記述されている | 将来設定がずれる可能性がある。ヘッダー側を正として管理し、meta 側との整合性を確認する |
-| **P2** | `apple-touch-icon` に SVG を指定している | iOS のホーム画面アイコンで期待どおり表示されるか未確認。PNG 形式の専用アイコンも用意して実機確認する |
+| **対応済み（実機確認は未実施）** | Apple touch icon が SVG のみだった | 180px PNGを追加し、PWA用に192px・512px PNGもマニフェストへ登録 |
 | **P2（運用）** | `noindex` / `Disallow: /` により検索流入を抑止している | 意図的な非公開運用なら問題ないが、一般公開・検索での発見を望む場合は設定を見直す |
 
 ### 検証状況
@@ -110,3 +112,24 @@ VIVANTQR は、ブラウザ上でカメラを扱う QR 関連アプリです。�
 ---
 
 **レビュー基準:** GitHub `main` ブランチ（2026-12-23）。公開版は現在のファイル構成からビルドされたとの開発者確認を踏まえ、GitHub 上でビルド手順・成果物を再現できるかを中心に評価しています。実行テスト・実機テストを通過したことを示すものではありません。
+
+
+## GitHub Pagesへのデプロイ
+
+`.github/workflows/pages.yml` は `main` への push と手動実行で動きます。HTML・マニフェスト・Service Worker・アイコンはリポジトリから取得し、HTMLやService Workerが参照するハッシュ付きJS/CSS、およびそれらが参照するローカル依存アセットは、公開中のCloudflare Pagesからミラーします。Node.js / Pythonのテストを実行し、参照ファイルがすべて存在する場合だけPages artifactをデプロイします。
+
+これはCloudflare Pagesの公開済みビルドをミラーする方式であり、ソースコードから再ビルドする方式ではありません。Cloudflare側に参照アセットがなければデプロイを失敗させます。
+
+初回はGitHubの **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定してください。workflowが成功すると、公開先は https://socratesyama.github.io/VIVANTQR/ です。
+
+**配信ヘッダーの差:** GitHub PagesはCloudflare Pagesの`_headers`を解釈しません。HTML meta CSPとreferrer設定は適用されますが、Permissions Policy、X-Frame-Options、COOP/CORP、X-Robots-Tag、細かなCache-ControlなどはCloudflare版と同等になりません。セキュリティヘッダーを含めて運用する本番配信先にはCloudflare Pagesを推奨します。
+
+### 追加テスト
+
+```bash
+node --check sw.js
+node --test tests/service-worker.test.mjs
+python -m unittest discover -s tests -p 'test_*.py'
+python -m py_compile scripts/mirror-pages-assets.py
+```
+
