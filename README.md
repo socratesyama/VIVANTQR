@@ -103,10 +103,10 @@ VIVANTQR は、ブラウザ上でカメラを扱う QR 関連アプリです。�
 
 ## 次に優先したいこと
 
-1. 公開版を生成したソースコードとビルド成果物の所在を明確にし、GitHub と Cloudflare Pages のデプロイ経路を一致させる。
+1. 公開版のアセットURLが、実際にJavaScript/CSSを返すことを確認し、GitHub Pagesのミラー処理を通せるようにする。
 2. ビルド時に HTML の参照ファイルと Service Worker のキャッシュ一覧の存在を検証する。
 3. カメラ映像・QRデータの保存先と送信先をコードで確認し、README にプライバシー方針として明記する。
-4. Service Worker のキャッシュ削除範囲をアプリ固有に限定する。
+4. Service Worker のキャッシュ削除範囲をアプリ固有に限定する。（対応済み）
 5. QR 読み取り、権限拒否時、オフライン、更新適用などをブラウザ・実機でテストする。
 
 ---
@@ -119,6 +119,8 @@ VIVANTQR は、ブラウザ上でカメラを扱う QR 関連アプリです。�
 `.github/workflows/pages.yml` は `main` への push と手動実行で動きます。HTML・マニフェスト・Service Worker・アイコンはリポジトリから取得し、HTMLやService Workerが参照するハッシュ付きJS/CSS、およびそれらが参照するローカル依存アセットは、公開中のCloudflare Pagesからミラーします。Node.js / Pythonのテストを実行し、参照ファイルがすべて存在する場合だけPages artifactをデプロイします。
 
 これはCloudflare Pagesの公開済みビルドをミラーする方式であり、ソースコードから再ビルドする方式ではありません。Cloudflare側に参照アセットがなければデプロイを失敗させます。
+
+**現在のデプロイ状況（2026-12-25）:** Service Workerテスト6件とアセットミラーのユニットテスト6件はすべて成功しています。一方、Actions run #4 では `https://vivantgrid.pages.dev/assets/index-bc919941.js` が JavaScript ではなく HTTP 200 の `text/html`（アプリのHTML）を返したため、アセット取得を安全に中断しました。ブラウザ相当のリクエストヘッダーでも結果は変わりませんでした。したがって GitHub Pages への公開はまだ完了していません。公開元が該当パスでビルド済みJS/CSSを直接返す状態になった後、workflowを再実行します。HTMLをJSとして配置するような不完全なデプロイは行いません。
 
 初回はGitHubの **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定してください。workflowが成功すると、公開先は https://socratesyama.github.io/VIVANTQR/ です。
 
@@ -133,3 +135,6 @@ python -m unittest discover -s tests -p 'test_*.py'
 python -m py_compile scripts/mirror-pages-assets.py
 ```
 
+
+
+**GitHub Pages公開状況:** 未公開。最新の実行結果は [GitHub Actions](https://github.com/socratesyama/VIVANTQR/actions/workflows/pages.yml) で確認できます。
