@@ -30,7 +30,9 @@ jobs:
           python3 -m json.tool manifest.webmanifest > /dev/null
 
       - name: Mirror currently published assets
-        run: python3 scripts/mirror-pages-assets.py --source-origin https://vivantgrid.pages.dev
+        env:
+          SOURCE_ORIGIN: https://vivantgrid.pages.dev
+        run: python3 scripts/mirror-pages-assets.py --source-origin "$SOURCE_ORIGIN"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
