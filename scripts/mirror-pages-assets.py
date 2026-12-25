@@ -135,9 +135,14 @@ def main() -> int:
             queue.extend(extract_references(relative, existing, url, origin))
             continue
 
+        asset_type = 'script' if Path(asset_path).suffix.lower() in {'.js', '.mjs'} else 'style' if Path(asset_path).suffix.lower() == '.css' else 'empty'
         request = Request(url, headers={
             'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-            'Accept': '*/*',
+            'Accept': 'text/css,*/*;q=0.1' if asset_type == 'style' else 'application/javascript,*/*;q=0.1' if asset_type == 'script' else '*/*',
+            'Sec-Fetch-Dest': asset_type,
+            'Sec-Fetch-Mode': 'cors',
+            'Sec-Fetch-Site': 'same-origin',
+            'Referer': source_root,
         })
         try:
             with urlopen(request, timeout=30) as response:
